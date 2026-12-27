@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Reflex Tap Game</title>
+    <!-- Официальный скрипт Telegram Mini Apps -->
+    <script src="https://telegram.org"></script>
+    <style>
+        :root {
+            --bg: var(--tg-theme-bg-color, #18222d);
+            --secondary-bg: var(--tg-theme-secondary-bg-color, #212e3d);
+            --text: var(--tg-theme-text-color, #ffffff);
+            --hint: var(--tg-theme-hint-color, #708499);
+            --btn: var(--tg-theme-button-color, #2ea6ff);
+            --btn-text: var(--tg-theme-button-text-color, #ffffff);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 16px;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+        }
+
+        /* Верхняя панель со статистикой */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: var(--secondary-bg);
+            padding: 12px 16px;
+            border-radius: 16px;
+        }
+
+        .user-info {
+            font-weight: 600;
+            font-size: 15px;
+        }
+
+        .best-score {
+            font-size: 13px;
+            color: var(--hint);
+        }
+
+        .best-score span {
+            color: var(--btn);
+            font-weight: 700;
+            font-size: 15px;
+        }
+
+        /* Игровое поле */
+        .game-area {
+            position: relative;
+            flex-grow: 1;
+            margin: 16px 0;
+            background: var(--secondary-bg);
+            border-radius: 20px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .hud {
+            position: absolute;
+            top: 14px;
+            left: 16px;
+            right: 16px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 18px;
+            font-weight: 700;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        /* Цель для нажатия */
+        #target {
+            position: absolute;
+            width: 68px;
+            height: 68px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #ff5e62, #ff9966);
+            box-shadow: 0 6px 20px rgba(255, 94, 98, 0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            cursor: pointer;
+            transition: transform 0.08s ease;
+        }
+
+        #target:active {
+            transform: scale(0.88);
+        }
+
+        /* Стартовый / финальный экран поверх поля */
+        .overlay {
+            text-align: center;
+            padding: 20px;
+            z-index: 3;
+        }
+
+        .overlay h1 {
+            margin: 0 0 8px;
+            font-size: 24px;
+        }
+
+        .overlay p {
+            margin: 0 0 20px;
+            color: var(--hint);
+            font-size: 14px;
+            line-height: 1.4;
+        }
+
+        /* Кнопки */
+        .btn {
+            background-color: var(--btn);
+            color: var(--btn-text);
+            border: none;
+            padding: 14px 28px;
+            border-radius: 14px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            width: 100%;
+            transition: opacity 0.2s;
+        }
+
+        .btn:active {
+            opacity: 0.8;
+        }
+
+        .btn-secondary {
+            background-color: transparent;
+            color: var(--btn);
+            border: 1.5px solid var(--btn);
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Шапка профиля -->
+    <div class="header">
+        <div class="user-info" id="playerName">Игрок</div>
+        <div class="best-score">Рекорд: <span id="bestScore">0</span></div>
+    </div>
+
+    <!-- Игровая зона -->
+    <div class="game-area" id="gameArea">
+        <div class="hud" id="hud" style="display: none;">
+            <div>Очки: <span id="score">0</span></div>
+            <div>⏱ <span id="timer">15</span>с</div>
+        </div>
+
+        <!-- Мишень -->
+        <div id="target">⚡</div>
+
+        <!-- Меню старта / финиша -->
+        <div class="overlay" id="menuOverlay">
+            <h1 id="menuTitle">Ловец молний ⚡</h1>
+            <p id="menuDesc">Нажимай на появляющиеся сферы как можно быстрее за 15 секунд!</p>
+            <button class="btn" onclick="startGame()">Начать игру</button>
+            <button class="btn btn-secondary" id="shareBtn" style="display: none;" onclick="shareScore()">Похвастаться результатом</button>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand(); // Разворачиваем на всю высоту
+        tg.ready();
+
+        // Настройка имени игрока из данных Telegram
+        const user = tg.initDataUnsafe?.user;
+        if (user) {
+            document.getElementById('playerName').innerText = user.first_name;
+        }
+
+        let score = 0;
+        let bestScore = 0;
+        let timeLeft = 15;
+        let gameInterval = null;
+        let isPlaying = false;
+
+        const target = document.getElementById('target');
+        const gameArea = document.getElementById('gameArea');
+        const scoreEl = document.getElementById('score');
+        const bestScoreEl = document.getElementById('bestScore');
+        const timerEl = document.getElementById('timer');
+        const menuOverlay = document.getElementById('menuOverlay');
+        const hud = document.getElementById('hud');
+
+        // Загружаем рекорд из бесплатного облачного хранилища Telegram
+        if (tg.CloudStorage) {
+            tg.CloudStorage.getItem('best_score', (err, value) => {
+                if (!err && value) {
+                    bestScore = parseInt(value, 10) || 0;
+                    bestScoreEl.innerText = bestScore;
+                }
+            });
+        }
+
+        function moveTarget() {
+            const areaRect = gameArea.getBoundingClientRect();
+            const targetSize = 68;
+            const padding = 16;
+            const topOffset = 50; // Отступ под счетчик
+
+            const maxX = areaRect.width - targetSize - padding;
+            const maxY = areaRect.height - targetSize - padding;
+
+            const randomX = Math.max(padding, Math.floor(Math.random() * maxX));
+            const randomY = Math.max(topOffset, Math.floor(Math.random() * maxY));
+
+            target.style.left = randomX + 'px';
+            target.style.top = randomY + 'px';
+        }
+
+        // Обработка нажатия на цель (pointerdown срабатывает мгновенно без задержки мобильного браузера)
+        target.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            if (!isPlaying) return;
+
+            score++;
+            scoreEl.innerText = score;
+
+            // Легкая вибрация при попадании
+            if (tg.HapticFeedback) {
+                tg.HapticFeedback.impactOccurred('light');
+            }
+
+            moveTarget();
+        });
+
+        function startGame() {
+            score = 0;
+            timeLeft = 15;
+            isPlaying = true;
+
+            scoreEl.innerText = score;
+            timerEl.innerText = timeLeft;
+
+            menuOverlay.style.display = 'none';
+            hud.style.display = 'flex';
+            target.style.display = 'flex';
+
+            moveTarget();
+
+            if (tg.HapticFeedback) {
+                tg.HapticFeedback.impactOccurred('medium');
+            }
+
+            gameInterval = setInterval(() => {
+                timeLeft--;
+                timerEl.innerText = timeLeft;
+
+                if (timeLeft <= 0) {
+                    endGame();
+                }
+            }, 1000);
+        }
+
+        function endGame() {
+            isPlaying = false;
+            clearInterval(gameInterval);
+
+            target.style.display = 'none';
+            hud.style.display = 'none';
+            menuOverlay.style.display = 'block';
+
+            let isNewRecord = false;
+            if (score > bestScore) {
+                bestScore = score;
+                bestScoreEl.innerText = bestScore;
+                isNewRecord = true;
+
+                // Сохраняем новый рекорд в облако Telegram
+                if (tg.CloudStorage) {
+                    tg.CloudStorage.setItem('best_score', bestScore.toString());
+                }
+            }
+
+            if (tg.HapticFeedback) {
+                tg.HapticFeedback.notificationOccurred(isNewRecord ? 'success' : 'warning');
+            }
+
+            document.getElementById('menuTitle').innerText = isNewRecord ? 'Новый рекорд! 🏆' : 'Время вышло!';
+            document.getElementById('menuDesc').innerText = `Вы набрали ${score} очков. Сможете быстрее?`;
+            document.getElementById('shareBtn').style.display = 'block';
+        }
+
+        function shareScore() {
+            const text = `⚡ Я набрал ${score} очков в игре «Ловец молний»! Попробуй побить мой рекорд!`;
+            const url = `https://t.me{encodeURIComponent(window.location.href)}&text=${encodeURIComponent(text)}`;
+            tg.openTelegramLink(url);
+        }
+    </script>
+</body>
+</html>
