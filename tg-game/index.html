@@ -1,314 +1,1342 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Reflex Tap Game</title>
-    <!-- Официальный скрипт Telegram Mini Apps -->
-    <script src="https://telegram.org"></script>
-    <style>
-        :root {
-            --bg: var(--tg-theme-bg-color, #18222d);
-            --secondary-bg: var(--tg-theme-secondary-bg-color, #212e3d);
-            --text: var(--tg-theme-text-color, #ffffff);
-            --hint: var(--tg-theme-hint-color, #708499);
-            --btn: var(--tg-theme-button-color, #2ea6ff);
-            --btn-text: var(--tg-theme-button-text-color, #ffffff);
-        }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<title>Колония</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{
+    width:100%;height:100%;overflow:hidden;background:#0b0d10;
+    font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;
+    color:#e8e8e8;user-select:none;-webkit-user-select:none;
+    -webkit-tap-highlight-color:transparent;touch-action:none;overscroll-behavior:none;
+  }
+  #game{position:absolute;inset:0;display:block;touch-action:none;cursor:crosshair}
 
-        * {
-            box-sizing: border-box;
-            user-select: none;
-            -webkit-tap-highlight-color: transparent;
-        }
+  /* ---------- ВЕРХНЯЯ ПАНЕЛЬ ---------- */
+  #topbar{
+    position:absolute;top:0;left:0;right:0;z-index:20;
+    display:flex;gap:6px;flex-wrap:wrap;
+    padding:calc(6px + env(safe-area-inset-top)) 8px 6px;
+    background:linear-gradient(180deg,rgba(0,0,0,.8),rgba(0,0,0,0));
+    pointer-events:none;
+  }
+  .chip{
+    background:rgba(20,24,30,.82);border:1px solid rgba(255,255,255,.1);
+    border-radius:10px;padding:4px 9px;font-size:13px;font-weight:600;
+    display:flex;align-items:center;gap:4px;backdrop-filter:blur(8px);
+    -webkit-backdrop-filter:blur(8px);
+  }
+  .chip .ic{font-size:14px}
 
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
-            background-color: var(--bg);
-            color: var(--text);
-            margin: 0;
-            padding: 16px;
-            height: 100vh;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            overflow: hidden;
-        }
+  /* ---------- ИНФО-ПАНЕЛЬ ---------- */
+  #info{
+    position:absolute;left:8px;right:8px;top:calc(46px + env(safe-area-inset-top));
+    z-index:19;pointer-events:none;display:none;
+  }
+  #info .card{
+    display:inline-block;background:rgba(20,24,30,.88);
+    border:1px solid rgba(255,255,255,.12);border-radius:12px;
+    padding:8px 12px;font-size:12px;line-height:1.5;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+    max-width:100%;
+  }
+  #info .nm{font-weight:700;font-size:13px;margin-bottom:3px;color:#8ec5ff}
+  .bar{height:5px;border-radius:3px;background:rgba(255,255,255,.12);margin-top:3px;width:140px;overflow:hidden}
+  .bar > i{display:block;height:100%;border-radius:3px}
 
-        /* Верхняя панель со статистикой */
-        .header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            background: var(--secondary-bg);
-            padding: 12px 16px;
-            border-radius: 16px;
-        }
+  /* ---------- НИЖНЯЯ ПАНЕЛЬ ---------- */
+  #bottom{
+    position:absolute;bottom:0;left:0;right:0;z-index:20;
+    padding-bottom:env(safe-area-inset-bottom);
+    background:linear-gradient(0deg,rgba(0,0,0,.9),rgba(0,0,0,.25),rgba(0,0,0,0));
+  }
+  #buildbar{
+    display:none;gap:6px;padding:6px 8px 0;overflow-x:auto;scrollbar-width:none;
+    -webkit-overflow-scrolling:touch;
+  }
+  #buildbar::-webkit-scrollbar{display:none}
+  #buildbar.show{display:flex}
+  .bb{
+    flex:0 0 auto;background:rgba(30,36,46,.94);border:1px solid rgba(255,255,255,.12);
+    border-radius:12px;padding:6px 10px;font-size:11px;color:#dfe6ee;
+    display:flex;flex-direction:column;align-items:center;gap:2px;min-width:62px;
+    transition:.12s;
+  }
+  .bb .ic{font-size:19px;line-height:1}
+  .bb .cost{font-size:9px;opacity:.65}
+  .bb.active{background:#2d6cdf;border-color:#5b9bff;color:#fff}
+  .bb.off{opacity:.35}
 
-        .user-info {
-            font-weight: 600;
-            font-size: 15px;
-        }
+  #toolbar{display:flex;gap:5px;padding:6px 8px 8px;justify-content:space-between}
+  .tb{
+    flex:1 1 0;min-width:0;background:rgba(30,36,46,.94);
+    border:1px solid rgba(255,255,255,.12);border-radius:12px;
+    padding:7px 2px;font-size:10px;color:#dfe6ee;
+    display:flex;flex-direction:column;align-items:center;gap:2px;
+    transition:.12s;font-weight:600;
+  }
+  .tb .ic{font-size:19px;line-height:1}
+  .tb.active{background:#2d6cdf;border-color:#5b9bff;color:#fff;box-shadow:0 0 12px rgba(45,108,223,.5)}
 
-        .best-score {
-            font-size: 13px;
-            color: var(--hint);
-        }
+  /* ---------- ТОСТ ---------- */
+  #toast{
+    position:absolute;left:50%;bottom:calc(120px + env(safe-area-inset-bottom));
+    transform:translateX(-50%);z-index:30;pointer-events:none;
+    background:rgba(0,0,0,.85);border:1px solid rgba(255,255,255,.15);
+    border-radius:10px;padding:8px 16px;font-size:13px;
+    opacity:0;transition:opacity .25s;white-space:nowrap;
+  }
+  #toast.show{opacity:1}
 
-        .best-score span {
-            color: var(--btn);
-            font-weight: 700;
-            font-size: 15px;
-        }
-
-        /* Игровое поле */
-        .game-area {
-            position: relative;
-            flex-grow: 1;
-            margin: 16px 0;
-            background: var(--secondary-bg);
-            border-radius: 20px;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .hud {
-            position: absolute;
-            top: 14px;
-            left: 16px;
-            right: 16px;
-            display: flex;
-            justify-content: space-between;
-            font-size: 18px;
-            font-weight: 700;
-            pointer-events: none;
-            z-index: 2;
-        }
-
-        /* Цель для нажатия */
-        #target {
-            position: absolute;
-            width: 68px;
-            height: 68px;
-            border-radius: 50%;
-            background: radial-gradient(circle at 30% 30%, #ff5e62, #ff9966);
-            box-shadow: 0 6px 20px rgba(255, 94, 98, 0.5);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            font-size: 28px;
-            cursor: pointer;
-            transition: transform 0.08s ease;
-        }
-
-        #target:active {
-            transform: scale(0.88);
-        }
-
-        /* Стартовый / финальный экран поверх поля */
-        .overlay {
-            text-align: center;
-            padding: 20px;
-            z-index: 3;
-        }
-
-        .overlay h1 {
-            margin: 0 0 8px;
-            font-size: 24px;
-        }
-
-        .overlay p {
-            margin: 0 0 20px;
-            color: var(--hint);
-            font-size: 14px;
-            line-height: 1.4;
-        }
-
-        /* Кнопки */
-        .btn {
-            background-color: var(--btn);
-            color: var(--btn-text);
-            border: none;
-            padding: 14px 28px;
-            border-radius: 14px;
-            font-size: 16px;
-            font-weight: 600;
-            cursor: pointer;
-            width: 100%;
-            transition: opacity 0.2s;
-        }
-
-        .btn:active {
-            opacity: 0.8;
-        }
-
-        .btn-secondary {
-            background-color: transparent;
-            color: var(--btn);
-            border: 1.5px solid var(--btn);
-            margin-top: 10px;
-        }
-    </style>
+  /* ---------- GAME OVER ---------- */
+  #over{
+    position:absolute;inset:0;z-index:40;display:none;
+    flex-direction:column;align-items:center;justify-content:center;gap:16px;
+    background:rgba(5,7,10,.92);backdrop-filter:blur(6px);
+  }
+  #over.show{display:flex}
+  #over h1{font-size:24px;color:#ff6b6b}
+  #over p{font-size:14px;opacity:.75}
+  #over button{
+    background:#2d6cdf;border:none;color:#fff;font-size:15px;font-weight:700;
+    padding:12px 32px;border-radius:12px;cursor:pointer;
+  }
+</style>
 </head>
 <body>
 
-    <!-- Шапка профиля -->
-    <div class="header">
-        <div class="user-info" id="playerName">Игрок</div>
-        <div class="best-score">Рекорд: <span id="bestScore">0</span></div>
-    </div>
+<canvas id="game"></canvas>
 
-    <!-- Игровая зона -->
-    <div class="game-area" id="gameArea">
-        <div class="hud" id="hud" style="display: none;">
-            <div>Очки: <span id="score">0</span></div>
-            <div>⏱ <span id="timer">15</span>с</div>
-        </div>
+<div id="topbar">
+  <div class="chip"><span class="ic">🪵</span><span id="ui-wood">0</span></div>
+  <div class="chip"><span class="ic">🪨</span><span id="ui-stone">0</span></div>
+  <div class="chip"><span class="ic">🍖</span><span id="ui-food">0</span></div>
+  <div class="chip"><span class="ic">👤</span><span id="ui-pop">0</span></div>
+  <div class="chip" id="ui-time">Д1 08:00</div>
+</div>
 
-        <!-- Мишень -->
-        <div id="target">⚡</div>
+<div id="info"></div>
 
-        <!-- Меню старта / финиша -->
-        <div class="overlay" id="menuOverlay">
-            <h1 id="menuTitle">Ловец молний ⚡</h1>
-            <p id="menuDesc">Нажимай на появляющиеся сферы как можно быстрее за 15 секунд!</p>
-            <button class="btn" onclick="startGame()">Начать игру</button>
-            <button class="btn btn-secondary" id="shareBtn" style="display: none;" onclick="shareScore()">Похвастаться результатом</button>
-        </div>
-    </div>
+<div id="bottom">
+  <div id="buildbar"></div>
+  <div id="toolbar"></div>
+</div>
 
-    <script>
-        const tg = window.Telegram.WebApp;
-        tg.expand(); // Разворачиваем на всю высоту
-        tg.ready();
+<div id="toast"></div>
 
-        // Настройка имени игрока из данных Telegram
-        const user = tg.initDataUnsafe?.user;
-        if (user) {
-            document.getElementById('playerName').innerText = user.first_name;
-        }
+<div id="over">
+  <h1>Колония погибла</h1>
+  <p id="over-text"></p>
+  <button id="restart">Начать заново</button>
+</div>
 
-        let score = 0;
-        let bestScore = 0;
-        let timeLeft = 15;
-        let gameInterval = null;
-        let isPlaying = false;
+<script>
+(function(){
+'use strict';
 
-        const target = document.getElementById('target');
-        const gameArea = document.getElementById('gameArea');
-        const scoreEl = document.getElementById('score');
-        const bestScoreEl = document.getElementById('bestScore');
-        const timerEl = document.getElementById('timer');
-        const menuOverlay = document.getElementById('menuOverlay');
-        const hud = document.getElementById('hud');
+/* ═══════════════════════════════════════════════════════
+   КОНСТАНТЫ
+   ═══════════════════════════════════════════════════════ */
+const MAP_W = 48, MAP_H = 48;
+const TILE = 1;                 // 1 тайл = 1 мировая единица
+const DIRS = [[1,0],[-1,0],[0,1],[0,-1]];
 
-        // Загружаем рекорд из бесплатного облачного хранилища Telegram
-        if (tg.CloudStorage) {
-            tg.CloudStorage.getItem('best_score', (err, value) => {
-                if (!err && value) {
-                    bestScore = parseInt(value, 10) || 0;
-                    bestScoreEl.innerText = bestScore;
-                }
-            });
-        }
+const T = { GRASS:0, SAND:1, WATER:2 };
+const OBJ = { NONE:0, TREE:1, ROCK:2 };
 
-        function moveTarget() {
-            const areaRect = gameArea.getBoundingClientRect();
-            const targetSize = 68;
-            const padding = 16;
-            const topOffset = 50; // Отступ под счетчик
+const DAY_LEN = 100;            // секунд на игровой день
+const NIGHT_START = 20, NIGHT_END = 6;
 
-            const maxX = areaRect.width - targetSize - padding;
-            const maxY = areaRect.height - targetSize - padding;
+const BUILDINGS = {
+  wall_wood:  { name:'Дер. стена', icon:'🟫', cost:{wood:4},  work:5, solid:true  },
+  wall_stone: { name:'Кам. стена', icon:'⬜', cost:{stone:4}, work:7, solid:true  },
+  door:       { name:'Дверь',      icon:'🚪', cost:{wood:5},  work:5, solid:false },
+  floor:      { name:'Пол',        icon:'🟨', cost:{wood:2},  work:3, solid:false },
+  bed:        { name:'Кровать',    icon:'🛏', cost:{wood:8},  work:7, solid:false },
+  farm:       { name:'Грядка',     icon:'🌱', cost:{},        work:5, solid:false },
+  campfire:   { name:'Костёр',     icon:'🔥', cost:{wood:5},  work:4, solid:false }
+};
 
-            const randomX = Math.max(padding, Math.floor(Math.random() * maxX));
-            const randomY = Math.max(topOffset, Math.floor(Math.random() * maxY));
+const NAMES = ['Аня','Борис','Вера','Гоша','Дима','Ева','Женя','Зоя','Игорь','Кира',
+               'Лена','Миша','Нина','Олег','Поля','Рома','Света','Толя','Уля','Федя'];
 
-            target.style.left = randomX + 'px';
-            target.style.top = randomY + 'px';
-        }
+/* ═══════════════════════════════════════════════════════
+   СОСТОЯНИЕ
+   ═══════════════════════════════════════════════════════ */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
 
-        // Обработка нажатия на цель (pointerdown срабатывает мгновенно без задержки мобильного браузера)
-        target.addEventListener('pointerdown', (e) => {
-            e.preventDefault();
-            if (!isPlaying) return;
+let terrain, objs, structs, marks;
+let colonists = [], raiders = [];
+let res = { wood:80, stone:40, food:50 };
+let time = 0;
+let cam = { x: MAP_W/2, y: MAP_H/2, zoom: 28 };
+let tool = 'select';
+let buildType = null;
+let selected = null;
+let gameOver = false;
+let raidTimer = 2 * DAY_LEN;
+let wanderTarget = null;
 
-            score++;
-            scoreEl.innerText = score;
+/* ═══════════════════════════════════════════════════════
+   УТИЛИТЫ
+   ═══════════════════════════════════════════════════════ */
+function h2(x, y){
+  let n = Math.imul(x|0, 374761393) + Math.imul(y|0, 668265263);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+const rnd = (a,b) => a + Math.random()*(b-a);
+const ri  = (a,b) => Math.floor(a + Math.random()*(b-a+1));
+const clamp = (v,a,b) => v<a?a:v>b?b:v;
 
-            // Легкая вибрация при попадании
-            if (tg.HapticFeedback) {
-                tg.HapticFeedback.impactOccurred('light');
+function key(x,y){ return y*MAP_W + x; }
+function kx(k){ return k % MAP_W; }
+function ky(k){ return (k / MAP_W) | 0; }
+
+function hourOfDay(){ return ((time / DAY_LEN) % 1) * 24; }
+function isNight(){ const h = hourOfDay(); return h < NIGHT_END || h >= NIGHT_START; }
+function dayNumber(){ return Math.floor(time / DAY_LEN) + 1; }
+
+function nightAmount(){
+  const h = hourOfDay();
+  if (h >= 7 && h < 19) return 0;
+  if (h >= 21 || h < 5) return 1;
+  if (h >= 19) return (h - 19) / 2;
+  return 1 - (h - 5) / 2;
+}
+
+/* ═══════════════════════════════════════════════════════
+   ГЕНЕРАЦИЯ МИРА
+   ═══════════════════════════════════════════════════════ */
+function genWorld(){
+  terrain = new Uint8Array(MAP_W * MAP_H);
+  objs    = new Uint8Array(MAP_W * MAP_H);
+  structs = new Map();
+  marks   = new Map();
+
+  // Озёра
+  for (let i = 0; i < 2; i++){
+    const cx = ri(6, MAP_W-7), cy = ri(6, MAP_H-7), r = ri(3, 6);
+    for (let y = Math.max(0, cy-r-3); y <= Math.min(MAP_H-1, cy+r+3); y++){
+      for (let x = Math.max(0, cx-r-3); x <= Math.min(MAP_W-1, cx+r+3); x++){
+        const d = Math.hypot(x-cx, y-cy) + h2(x, y) * 1.5;
+        if (d < r)            terrain[key(x,y)] = T.WATER;
+        else if (d < r + 1.5) terrain[key(x,y)] = T.SAND;
+      }
+    }
+  }
+
+  // Камни
+  for (let i = 0; i < 8; i++){
+    const cx = ri(3, MAP_W-4), cy = ri(3, MAP_H-4), r = ri(1, 3);
+    for (let y = cy-r; y <= cy+r; y++){
+      for (let x = cx-r; x <= cx+r; x++){
+        if (x<1||y<1||x>=MAP_W-1||y>=MAP_H-1) continue;
+        const k = key(x,y);
+        if (terrain[k] === T.WATER) continue;
+        if (Math.hypot(x-cx, y-cy) + h2(x+99, y) < r) objs[k] = OBJ.ROCK;
+      }
+    }
+  }
+
+  // Лес
+  for (let i = 0; i < 14; i++){
+    const cx = ri(2, MAP_W-3), cy = ri(2, MAP_H-3), r = ri(2, 4);
+    for (let y = cy-r; y <= cy+r; y++){
+      for (let x = cx-r; x <= cx+r; x++){
+        if (x<1||y<1||x>=MAP_W-1||y>=MAP_H-1) continue;
+        const k = key(x,y);
+        if (terrain[k] !== T.GRASS || objs[k] !== OBJ.NONE) continue;
+        if (Math.hypot(x-cx, y-cy) + h2(x+7, y+13) * 1.4 < r) objs[k] = OBJ.TREE;
+      }
+    }
+  }
+
+  // Расчистить стартовую площадку
+  const sx = MAP_W >> 1, sy = MAP_H >> 1;
+  for (let y = sy-5; y <= sy+5; y++){
+    for (let x = sx-5; x <= sx+5; x++){
+      if (x<0||y<0||x>=MAP_W||y>=MAP_H) continue;
+      const k = key(x,y);
+      if (Math.hypot(x-sx, y-sy) <= 5){ terrain[k] = T.GRASS; objs[k] = OBJ.NONE; }
+    }
+  }
+  return { sx, sy };
+}
+
+/* ═══════════════════════════════════════════════════════
+   ПРОХОДИМОСТЬ / ПУТИ
+   ═══════════════════════════════════════════════════════ */
+function isWalkable(x, y){
+  if (x < 0 || y < 0 || x >= MAP_W || y >= MAP_H) return false;
+  const k = key(x,y);
+  if (terrain[k] === T.WATER) return false;
+  if (objs[k] === OBJ.ROCK) return false;
+  const s = structs.get(k);
+  if (s && s.built && BUILDINGS[s.type].solid) return false;
+  return true;
+}
+
+function findPath(sx, sy, tx, ty){
+  if (sx === tx && sy === ty) return [];
+  const size = MAP_W * MAP_H;
+  const prev = new Int32Array(size).fill(-1);
+  const start = key(sx, sy), goal = key(tx, ty);
+  if (!isWalkable(sx, sy)) {
+    // аварийный выход — ищем ближайшую проходимую клетку
+    let found = false;
+    for (const [dx,dy] of DIRS){
+      if (isWalkable(sx+dx, sy+dy)){ return findPath(sx+dx, sy+dy, tx, ty); }
+    }
+    return null;
+  }
+  const q = [start];
+  prev[start] = -2;
+  let head = 0;
+
+  while (head < q.length){
+    const cur = q[head++];
+    if (cur === goal){
+      const path = [];
+      let n = cur;
+      while (n !== start && n !== -1){ path.push(n); n = prev[n]; }
+      path.reverse();
+      return path.map(k => ({ x: kx(k), y: ky(k) }));
+    }
+    const cx = kx(cur), cy = ky(cur);
+    for (let i = 0; i < 4; i++){
+      const nx = cx + DIRS[i][0], ny = cy + DIRS[i][1];
+      if (nx<0||ny<0||nx>=MAP_W||ny>=MAP_H) continue;
+      const ni = key(nx, ny);
+      if (prev[ni] !== -1) continue;
+      if (!isWalkable(nx, ny)) continue;
+      prev[ni] = cur;
+      q.push(ni);
+    }
+  }
+  return null;
+}
+
+/* ═══════════════════════════════════════════════════════
+   КОЛОНИСТЫ
+   ═══════════════════════════════════════════════════════ */
+let colonistId = 0;
+
+function makeColonist(x, y, name){
+  return {
+    id: ++colonistId,
+    name: name || NAMES[ri(0, NAMES.length-1)],
+    x, y,
+    hp: 100, maxHp: 100,
+    hunger: rnd(0, 25),      // 0 = сыт, 100 = голоден
+    energy: rnd(70, 100),    // 100 = бодр
+    speed: 2.3,
+    mode: 'idle',            // idle | goto | work | gotosleep | sleep | eat
+    path: [],
+    job: null,
+    workT: 0,
+    eatT: 0,
+    inBed: false,
+    dead: false,
+    color: ['#e8c39e','#d9a97a','#f0d2b0','#c99b72'][ri(0,3)]
+  };
+}
+
+function spawnColonists(sx, sy){
+  colonists = [];
+  for (let i = 0; i < 4; i++){
+    const a = (i / 4) * Math.PI * 2;
+    const c = makeColonist(sx + Math.cos(a)*1.5 + 0.5, sy + Math.sin(a)*1.5 + 0.5);
+    colonists.push(c);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   ПОИСК РАБОТЫ
+   ═══════════════════════════════════════════════════════ */
+function findJob(c){
+  let best = null, bestD = 1e9;
+  const now = time;
+
+  // Стройки и сбор урожая
+  for (const [k, s] of structs){
+    if (s.claim) continue;
+    if (s.blockUntil && s.blockUntil > now) continue;
+    let kind = null;
+    if (!s.built) kind = 'build';
+    else if (s.type === 'farm' && s.growth >= 1) kind = 'harvest';
+    if (!kind) continue;
+
+    const x = kx(k), y = ky(k);
+    const d = Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y);
+    if (d < bestD){
+      bestD = d;
+      const work = kind === 'build' ? BUILDINGS[s.type].work : 3;
+      best = { kind, k, x, y, ref: s, work };
+    }
+  }
+
+  // Рубка / добыча
+  for (const [k, m] of marks){
+    if (m.claim) continue;
+    if (m.blockUntil && m.blockUntil > now) continue;
+    const x = kx(k), y = ky(k);
+    const d = Math.hypot(x + 0.5 - c.x, y + 0.5 - c.y);
+    if (d < bestD){
+      bestD = d;
+      best = { kind: m.type, k, x, y, ref: m, work: m.type === 'chop' ? 4 : 6 };
+    }
+  }
+  return best;
+}
+
+function jobValid(j){
+  if (!j) return false;
+  if (j.kind === 'chop' || j.kind === 'mine') return marks.has(j.k);
+  if (j.kind === 'build')  { const s = structs.get(j.k); return !!s && !s.built; }
+  if (j.kind === 'harvest'){ const s = structs.get(j.k); return !!s && s.built && s.growth >= 1; }
+  return false;
+}
+
+function releaseJob(c){
+  if (c.job && c.job.ref) c.job.ref.claim = null;
+  c.job = null;
+}
+
+function completeJob(c){
+  const j = c.job;
+  if (!j){ c.mode = 'idle'; return; }
+  const { kind, k, x, y, ref } = j;
+
+  if (kind === 'chop'){
+    objs[k] = OBJ.NONE;
+    marks.delete(k);
+    res.wood += 5 + (h2(x,y) * 4 | 0);
+    c.workT = 0;
+  } else if (kind === 'mine'){
+    objs[k] = OBJ.NONE;
+    marks.delete(k);
+    res.stone += 4 + (h2(x,y) * 3 | 0);
+  } else if (kind === 'build'){
+    ref.built = true;
+    ref.claim = null;
+    if (ref.type === 'farm') ref.growth = 0;
+  } else if (kind === 'harvest'){
+    ref.growth = 0;
+    ref.claim = null;
+    res.food += 6;
+  }
+  c.job = null;
+  c.mode = 'idle';
+  c.workT = 0;
+}
+
+/* ═══════════════════════════════════════════════════════
+   ДВИЖЕНИЕ
+   ═══════════════════════════════════════════════════════ */
+function setPathTo(c, tx, ty){
+  let gx = tx, gy = ty;
+  if (!isWalkable(gx, gy)){
+    let ok = false;
+    for (const [dx,dy] of DIRS){
+      if (isWalkable(tx+dx, ty+dy)){ gx = tx+dx; gy = ty+dy; ok = true; break; }
+    }
+    if (!ok) return false;
+  }
+  const sx = Math.floor(c.x), sy = Math.floor(c.y);
+  const p = findPath(sx, sy, gx, gy);
+  if (!p) return false;
+  c.path = p;
+  return true;
+}
+
+function moveAlong(c, dt){
+  if (c.path.length === 0) return true;
+  const t = c.path[0];
+  const tx = t.x + 0.5, ty = t.y + 0.5;
+  const dx = tx - c.x, dy = ty - c.y;
+  const d = Math.hypot(dx, dy);
+  const step = c.speed * dt;
+  if (d <= step){
+    c.x = tx; c.y = ty;
+    c.path.shift();
+  } else {
+    c.x += dx / d * step;
+    c.y += dy / d * step;
+  }
+  return c.path.length === 0;
+}
+
+/* ═══════════════════════════════════════════════════════
+   ПОВЕДЕНИЕ КОЛОНИСТА
+   ═══════════════════════════════════════════════════════ */
+function findBed(c){
+  let best = null, bd = 12;
+  for (const [k, s] of structs){
+    if (!s.built || s.type !== 'bed' || s.occupied) continue;
+    const x = kx(k) + 0.5, y = ky(k) + 0.5;
+    const d = Math.hypot(x - c.x, y - c.y);
+    if (d < bd){ bd = d; best = { k, x, y, ref: s }; }
+  }
+  return best;
+}
+
+function startSleep(c){
+  const bed = findBed(c);
+  if (bed && setPathTo(c, kx(bed.k), ky(bed.k))){
+    c.mode = 'gotosleep';
+    c.bedRef = bed.ref;
+    c.bedRef.occupied = true;
+    c.bedKey = bed.k;
+  } else {
+    c.mode = 'sleep';
+    c.inBed = false;
+  }
+}
+
+function nearestRaider(c){
+  let best = null, bd = 1.6;
+  for (const r of raiders){
+    const d = Math.hypot(r.x - c.x, r.y - c.y);
+    if (d < bd){ bd = d; best = r; }
+  }
+  return best;
+}
+
+function updateColonist(c, dt){
+  if (c.dead) return;
+
+  // Потребности
+  c.hunger = Math.min(100, c.hunger + dt * 0.50);
+  if (c.mode !== 'sleep') c.energy = Math.max(0, c.energy - dt * 0.42);
+
+  // ---- Сон ----
+  if (c.mode === 'sleep'){
+    c.energy = Math.min(100, c.energy + dt * (c.inBed ? 13 : 8));
+    if (c.energy >= 100 || (!isNight() && c.energy >= 85)){
+      c.mode = 'idle';
+      c.inBed = false;
+      if (c.bedRef){ c.bedRef.occupied = false; c.bedRef = null; }
+    }
+    return;
+  }
+
+  // ---- Еда ----
+  if (c.mode === 'eat'){
+    c.eatT -= dt;
+    if (c.eatT <= 0){ c.hunger = 0; c.mode = 'idle'; }
+    return;
+  }
+
+  // ---- Бой ----
+  const foe = nearestRaider(c);
+  if (foe){
+    foe.hp -= dt * 14;
+    if (foe.hp <= 0) killRaider(foe);
+    return;
+  }
+
+  // ---- Прерывания ----
+  if (c.mode !== 'work'){
+    if (c.energy < 8 || (isNight() && c.energy < 55)){
+      startSleep(c);
+      return;
+    }
+    if (c.hunger > 78 && res.food >= 1){
+      res.food -= 1;
+      c.mode = 'eat';
+      c.eatT = 1.5;
+      return;
+    }
+  }
+
+  // ---- Режимы ----
+  if (c.mode === 'idle'){
+    const job = findJob(c);
+    if (job){
+      c.job = job;
+      job.ref.claim = c;
+      if (!setPathTo(c, job.x, job.y)){
+        job.ref.claim = null;
+        job.ref.blockUntil = time + 6;
+        c.job = null;
+        wander(c);
+      } else {
+        c.mode = 'goto';
+      }
+    } else {
+      wander(c);
+    }
+  }
+  else if (c.mode === 'goto'){
+    if (!jobValid(c.job)){ releaseJob(c); c.mode = 'idle'; c.path = []; return; }
+    if (moveAlong(c, dt)){
+      c.mode = 'work';
+      c.workT = 0;
+    }
+  }
+  else if (c.mode === 'gotosleep'){
+    if (moveAlong(c, dt)){
+      c.mode = 'sleep';
+      c.inBed = true;
+    }
+  }
+  else if (c.mode === 'work'){
+    if (!jobValid(c.job)){ releaseJob(c); c.mode = 'idle'; c.path = []; return; }
+    // убедиться, что мы на месте
+    const j = c.job;
+    const d = Math.hypot(j.x + 0.5 - c.x, j.y + 0.5 - c.y);
+    if (d > 1.8){
+      if (!setPathTo(c, j.x, j.y)){ releaseJob(c); c.mode = 'idle'; return; }
+      c.mode = 'goto';
+      return;
+    }
+    c.workT += dt;
+    if (c.workT >= j.work) completeJob(c);
+  }
+}
+
+function wander(c){
+  // бесцельное блуждание
+  if (!c._wanderT || time > c._wanderT){
+    c._wanderT = time + rnd(2, 5);
+    const sx = Math.floor(c.x), sy = Math.floor(c.y);
+    let tries = 12, ok = false;
+    while (tries-- > 0){
+      const tx = clamp(sx + ri(-4, 4), 1, MAP_W-2);
+      const ty = clamp(sy + ri(-4, 4), 1, MAP_H-2);
+      if (isWalkable(tx, ty) && setPathTo(c, tx, ty)){ ok = true; break; }
+    }
+    if (ok) c.mode = 'goto';
+    c.job = null;
+  } else if (c.path && c.path.length){
+    moveAlong(c, 1/60);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   РЕЙДЕРЫ
+   ═══════════════════════════════════════════════════════ */
+function spawnRaid(){
+  const count = 1 + Math.floor(dayNumber() / 3);
+  for (let i = 0; i < count; i++){
+    // спавн на краю карты
+    const side = ri(0, 3);
+    let x, y;
+    if (side === 0){ x = ri(1, MAP_W-2); y = 1; }
+    else if (side === 1){ x = ri(1, MAP_W-2); y = MAP_H-2; }
+    else if (side === 2){ x = 1; y = ri(1, MAP_H-2); }
+    else { x = MAP_W-2; y = ri(1, MAP_H-2); }
+    raiders.push({
+      x: x + 0.5, y: y + 0.5,
+      hp: 55, maxHp: 55,
+      speed: 1.9
+    });
+  }
+  toast('⚔️ Набег! Врагов: ' + count);
+}
+
+function killRaider(r){
+  const i = raiders.indexOf(r);
+  if (i >= 0) raiders.splice(i, 1);
+}
+
+function killColonist(c){
+  if (c.dead) return;
+  c.dead = true;
+  if (c.bedRef){ c.bedRef.occupied = false; c.bedRef = null; }
+  releaseJob(c);
+  toast('💀 Погиб ' + c.name);
+  if (colonists.every(x => x.dead)) endGame();
+}
+
+function updateRaiders(dt){
+  for (let i = raiders.length - 1; i >= 0; i--){
+    const r = raiders[i];
+    // ближайший живой колонист
+    let target = null, bd = 1e9;
+    for (const c of colonists){
+      if (c.dead) continue;
+      const d = Math.hypot(c.x - r.x, c.y - r.y);
+      if (d < bd){ bd = d; target = c; }
+    }
+    if (!target) continue;
+
+    if (bd < 1.2){
+      target.hp -= dt * 9;
+      if (target.hp <= 0) killColonist(target);
+    } else {
+      const dx = target.x - r.x, dy = target.y - r.y;
+      const d = Math.hypot(dx, dy) || 1;
+      r.x += dx / d * r.speed * dt;
+      r.y += dy / d * r.speed * dt;
+    }
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   ОБНОВЛЕНИЕ МИРА
+   ═══════════════════════════════════════════════════════ */
+function updateWorld(dt){
+  time += dt;
+
+  // Рост грядок
+  for (const [k, s] of structs){
+    if (s.built && s.type === 'farm' && s.growth < 1){
+      s.growth = Math.min(1, (s.growth || 0) + dt * 0.010);
+    }
+  }
+
+  // Колонисты
+  for (const c of colonists) updateColonist(c, dt);
+
+  // Рейдеры
+  updateRaiders(dt);
+
+  // Набеги
+  raidTimer -= dt;
+  if (raidTimer <= 0){
+    raidTimer = rnd(2.5, 4) * DAY_LEN;
+    spawnRaid();
+  }
+
+  // Голодная смерть (медленно)
+  for (const c of colonists){
+    if (c.dead) continue;
+    if (c.hunger >= 100) c.hp -= dt * 2;
+    if (c.hp <= 0) killColonist(c);
+    if (c.hp > 0 && c.hp < 100 && c.hunger < 50) c.hp = Math.min(100, c.hp + dt * 1.5);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   РЕНДЕР
+   ═══════════════════════════════════════════════════════ */
+function render(){
+  const z = cam.zoom;
+  const ox = W/2 - cam.x * z;
+  const oy = H/2 - cam.y * z;
+
+  const tx0 = Math.max(0, Math.floor(-ox / z));
+  const ty0 = Math.max(0, Math.floor(-oy / z));
+  const tx1 = Math.min(MAP_W-1, Math.ceil((W - ox) / z));
+  const ty1 = Math.min(MAP_H-1, Math.ceil((H - oy) / z));
+
+  ctx.fillStyle = '#0a0e13';
+  ctx.fillRect(0, 0, W, H);
+
+  // ---- Земля ----
+  for (let y = ty0; y <= ty1; y++){
+    for (let x = tx0; x <= tx1; x++){
+      const k = key(x, y);
+      const t = terrain[k];
+      let col;
+      if (t === T.WATER){
+        const w = Math.sin(time * 1.6 + x * 0.6 + y * 0.4) * 0.5 + 0.5;
+        col = 'rgb(' + (36 + w*22|0) + ',' + (86 + w*32|0) + ',' + (138 + w*42|0) + ')';
+      } else if (t === T.SAND){
+        col = h2(x, y) > 0.5 ? '#c9b476' : '#c0aa6b';
+      } else {
+        col = h2(x, y) > 0.5 ? '#4a7a3c' : '#437234';
+      }
+      ctx.fillStyle = col;
+      ctx.fillRect(ox + x*z, oy + y*z, z + 1, z + 1);
+    }
+  }
+
+  // ---- Полы (под всем) ----
+  for (let y = ty0; y <= ty1; y++){
+    for (let x = tx0; x <= tx1; x++){
+      const s = structs.get(key(x, y));
+      if (s && s.built && s.type === 'floor'){
+        const px = ox + x*z, py = oy + y*z;
+        ctx.fillStyle = '#a17c52';
+        ctx.fillRect(px, py, z + 1, z + 1);
+        ctx.strokeStyle = 'rgba(0,0,0,0.18)';
+        ctx.lineWidth = Math.max(1, z*0.04);
+        ctx.strokeRect(px + 1, py + 1, z - 2, z - 2);
+      }
+    }
+  }
+
+  // ---- Объекты природы ----
+  for (let y = ty0; y <= ty1; y++){
+    for (let x = tx0; x <= tx1; x++){
+      const k = key(x, y);
+      const o = objs[k];
+      if (o === OBJ.NONE) continue;
+      const px = ox + x*z, py = oy + y*z;
+
+      if (o === OBJ.TREE){
+        // ствол
+        ctx.fillStyle = '#5a3d24';
+        ctx.fillRect(px + z*0.43, py + z*0.52, z*0.14, z*0.36);
+        // крона
+        ctx.fillStyle = '#2d6b2a';
+        ctx.beginPath();
+        ctx.arc(px + z*0.5, py + z*0.44, z*0.33, 0, Math.PI*2);
+        ctx.fill();
+        ctx.fillStyle = '#3d8a36';
+        ctx.beginPath();
+        ctx.arc(px + z*0.42, py + z*0.36, z*0.20, 0, Math.PI*2);
+        ctx.fill();
+      } else if (o === OBJ.ROCK){
+        ctx.fillStyle = '#6f747c';
+        ctx.fillRect(px + z*0.16, py + z*0.24, z*0.68, z*0.56);
+        ctx.fillStyle = '#8b9199';
+        ctx.fillRect(px + z*0.16, py + z*0.24, z*0.68, z*0.20);
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.fillRect(px + z*0.16, py + z*0.68, z*0.68, z*0.12);
+      }
+    }
+  }
+
+  // ---- Постройки ----
+  for (let y = ty0; y <= ty1; y++){
+    for (let x = tx0; x <= tx1; x++){
+      const k = key(x, y);
+      const s = structs.get(k);
+      if (!s) continue;
+      const px = ox + x*z, py = oy + y*z;
+
+      if (!s.built){
+        // чертёж
+        ctx.fillStyle = 'rgba(255,255,255,0.13)';
+        ctx.fillRect(px + z*0.1, py + z*0.1, z*0.8, z*0.8);
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = Math.max(1, z*0.05);
+        ctx.strokeRect(px + z*0.1, py + z*0.1, z*0.8, z*0.8);
+        continue;
+      }
+
+      switch (s.type){
+        case 'wall_wood':
+          ctx.fillStyle = '#8a5a2b';
+          ctx.fillRect(px, py, z + 1, z + 1);
+          ctx.fillStyle = 'rgba(0,0,0,0.25)';
+          ctx.fillRect(px, py + z*0.72, z + 1, z*0.28);
+          break;
+        case 'wall_stone':
+          ctx.fillStyle = '#8c8c8c';
+          ctx.fillRect(px, py, z + 1, z + 1);
+          ctx.fillStyle = 'rgba(0,0,0,0.22)';
+          ctx.fillRect(px, py + z*0.72, z + 1, z*0.28);
+          break;
+        case 'door':
+          ctx.fillStyle = '#a9743a';
+          ctx.fillRect(px + z*0.06, py + z*0.06, z*0.88, z*0.88);
+          ctx.fillStyle = '#c99655';
+          ctx.fillRect(px + z*0.30, py + z*0.12, z*0.40, z*0.76);
+          break;
+        case 'bed':
+          ctx.fillStyle = '#6b4a2a';
+          ctx.fillRect(px + z*0.12, py + z*0.12, z*0.76, z*0.76);
+          ctx.fillStyle = '#e8e2d5';
+          ctx.fillRect(px + z*0.20, py + z*0.16, z*0.60, z*0.24);
+          ctx.fillStyle = s.occupied ? '#d16a6a' : '#9fc47a';
+          ctx.fillRect(px + z*0.20, py + z*0.46, z*0.60, z*0.36);
+          break;
+        case 'farm': {
+          ctx.fillStyle = '#5b432a';
+          ctx.fillRect(px, py, z + 1, z + 1);
+          const g = s.growth || 0;
+          if (g > 0.15){
+            ctx.fillStyle = g >= 1 ? '#c8d94a' : '#5fa73c';
+            const n = 3;
+            for (let i = 0; i < n; i++){
+              const fx = px + z*(0.22 + i*0.28);
+              const fy = py + z*(0.62 - g*0.22);
+              ctx.fillRect(fx, fy, z*0.10, z*(0.14 + g*0.22));
             }
-
-            moveTarget();
-        });
-
-        function startGame() {
-            score = 0;
-            timeLeft = 15;
-            isPlaying = true;
-
-            scoreEl.innerText = score;
-            timerEl.innerText = timeLeft;
-
-            menuOverlay.style.display = 'none';
-            hud.style.display = 'flex';
-            target.style.display = 'flex';
-
-            moveTarget();
-
-            if (tg.HapticFeedback) {
-                tg.HapticFeedback.impactOccurred('medium');
-            }
-
-            gameInterval = setInterval(() => {
-                timeLeft--;
-                timerEl.innerText = timeLeft;
-
-                if (timeLeft <= 0) {
-                    endGame();
-                }
-            }, 1000);
+          }
+          break;
         }
-
-        function endGame() {
-            isPlaying = false;
-            clearInterval(gameInterval);
-
-            target.style.display = 'none';
-            hud.style.display = 'none';
-            menuOverlay.style.display = 'block';
-
-            let isNewRecord = false;
-            if (score > bestScore) {
-                bestScore = score;
-                bestScoreEl.innerText = bestScore;
-                isNewRecord = true;
-
-                // Сохраняем новый рекорд в облако Telegram
-                if (tg.CloudStorage) {
-                    tg.CloudStorage.setItem('best_score', bestScore.toString());
-                }
-            }
-
-            if (tg.HapticFeedback) {
-                tg.HapticFeedback.notificationOccurred(isNewRecord ? 'success' : 'warning');
-            }
-
-            document.getElementById('menuTitle').innerText = isNewRecord ? 'Новый рекорд! 🏆' : 'Время вышло!';
-            document.getElementById('menuDesc').innerText = `Вы набрали ${score} очков. Сможете быстрее?`;
-            document.getElementById('shareBtn').style.display = 'block';
+        case 'campfire': {
+          ctx.fillStyle = '#3a2a1c';
+          ctx.beginPath();
+          ctx.arc(px + z*0.5, py + z*0.62, z*0.30, 0, Math.PI*2);
+          ctx.fill();
+          const fl = Math.sin(time * 9 + x) * 0.06;
+          ctx.fillStyle = '#ff9d3c';
+          ctx.beginPath();
+          ctx.arc(px + z*0.5, py + z*0.50, z*(0.18 + fl), 0, Math.PI*2);
+          ctx.fill();
+          ctx.fillStyle = '#ffd966';
+          ctx.beginPath();
+          ctx.arc(px + z*0.5, py + z*0.52, z*(0.09 + fl*0.5), 0, Math.PI*2);
+          ctx.fill();
+          break;
         }
+      }
+    }
+  }
 
-        function shareScore() {
-            const text = `⚡ Я набрал ${score} очков в игре «Ловец молний»! Попробуй побить мой рекорд!`;
-            const url = `https://t.me{encodeURIComponent(window.location.href)}&text=${encodeURIComponent(text)}`;
-            tg.openTelegramLink(url);
-        }
-    </script>
+  // ---- Прогресс-бары строек ----
+  for (let y = ty0; y <= ty1; y++){
+    for (let x = tx0; x <= tx1; x++){
+      const k = key(x, y);
+      const s = structs.get(k);
+      if (!s || s.built) continue;
+      const px = ox + x*z, py = oy + y*z;
+      const c = s.claim;
+      let prog = 0;
+      if (c && c.job && c.job.k === k && c.mode === 'work'){
+        prog = clamp(c.workT / BUILDINGS[s.type].work, 0, 1);
+      }
+      if (prog > 0){
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(px + z*0.12, py + z*0.82, z*0.76, z*0.14);
+        ctx.fillStyle = '#5b9bff';
+        ctx.fillRect(px + z*0.12, py + z*0.82, z*0.76*prog, z*0.14);
+      }
+    }
+  }
+
+  // ---- Метки рубки/добычи ----
+  for (const [k] of marks){
+    const x = kx(k), y = ky(k);
+    if (x < tx0 || x > tx1 || y < ty0 || y > ty1) continue;
+    const px = ox + x*z, py = oy + y*z;
+    ctx.strokeStyle = 'rgba(255,120,80,0.85)';
+    ctx.lineWidth = Math.max(1.5, z*0.07);
+    ctx.beginPath();
+    ctx.moveTo(px + z*0.22, py + z*0.22);
+    ctx.lineTo(px + z*0.78, py + z*0.78);
+    ctx.moveTo(px + z*0.78, py + z*0.22);
+    ctx.lineTo(px + z*0.22, py + z*0.78);
+    ctx.stroke();
+  }
+
+  // ---- Колонисты ----
+  for (const c of colonists){
+    if (c.dead) continue;
+    drawPawn(c, ox, oy, z, c.color, selected === c);
+  }
+
+  // ---- Рейдеры ----
+  for (const r of raiders){
+    drawPawn(r, ox, oy, z, '#c0392b', false, true);
+  }
+
+  // ---- Ночной фильтр ----
+  const na = nightAmount();
+  if (na > 0.01){
+    ctx.fillStyle = 'rgba(8,12,38,' + (na * 0.62).toFixed(3) + ')';
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // ---- Выделение ----
+  if (selected && !selected.dead){
+    const px = ox + selected.x*z, py = oy + selected.y*z;
+    ctx.strokeStyle = '#ffe066';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(px, py, z*0.55, 0, Math.PI*2);
+    ctx.stroke();
+  }
+}
+
+function drawPawn(p, ox, oy, z, color, sel, isRaider){
+  const px = ox + p.x*z, py = oy + p.y*z;
+  const r = z * 0.32;
+
+  // тень
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.beginPath();
+  ctx.ellipse(px, py + r*0.85, r*0.85, r*0.36, 0, 0, Math.PI*2);
+  ctx.fill();
+
+  // тело
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(px, py, r, 0, Math.PI*2);
+  ctx.fill();
+
+  // голова
+  ctx.fillStyle = isRaider ? '#7a1c1c' : '#5b7fb5';
+  ctx.beginPath();
+  ctx.arc(px, py - r*0.55, r*0.55, 0, Math.PI*2);
+  ctx.fill();
+
+  // глаза
+  ctx.fillStyle = '#1a1a1a';
+  ctx.beginPath();
+  ctx.arc(px - r*0.22, py - r*0.60, r*0.11, 0, Math.PI*2);
+  ctx.arc(px + r*0.22, py - r*0.60, r*0.11, 0, Math.PI*2);
+  ctx.fill();
+
+  // полоска здоровья
+  if (p.hp < p.maxHp){
+    const w = z * 0.60;
+    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillRect(px - w/2, py - z*0.72, w, Math.max(2, z*0.09));
+    const ratio = clamp(p.hp / p.maxHp, 0, 1);
+    ctx.fillStyle = ratio > 0.5 ? '#4cd964' : ratio > 0.25 ? '#ffcc00' : '#ff3b30';
+    ctx.fillRect(px - w/2, py - z*0.72, w*ratio, Math.max(2, z*0.09));
+  }
+
+  // имя
+  if (z > 22 && !isRaider){
+    ctx.font = '600 ' + Math.floor(z*0.34) + 'px -apple-system,sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(0,0,0,0.7)';
+    ctx.fillText(p.name, px + 1, py + z*0.95 + 1);
+    ctx.fillStyle = '#e8e8e8';
+    ctx.fillText(p.name, px, py + z*0.95);
+  }
+}
+
+/* ═══════════════════════════════════════════════════════
+   UI
+   ═══════════════════════════════════════════════════════ */
+const el = {
+  wood: document.getElementById('ui-wood'),
+  stone: document.getElementById('ui-stone'),
+  food: document.getElementById('ui-food'),
+  pop: document.getElementById('ui-pop'),
+  time: document.getElementById('ui-time'),
+  info: document.getElementById('info'),
+  toolbar: document.getElementById('toolbar'),
+  buildbar: document.getElementById('buildbar'),
+  toast: document.getElementById('toast'),
+  over: document.getElementById('over'),
+  overText: document.getElementById('over-text'),
+  restart: document.getElementById('restart')
+};
+
+const TOOLS = [
+  { id:'select', ic:'👆', label:'Выбор' },
+  { id:'chop',   ic:'🪓', label:'Рубить' },
+  { id:'mine',   ic:'⛏️', label:'Копать' },
+  { id:'build',  ic:'🏗️', label:'Стройка' },
+  { id:'cancel', ic:'✖️', label:'Отмена' }
+];
+
+function buildToolbar(){
+  el.toolbar.innerHTML = '';
+  for (const t of TOOLS){
+    const b = document.createElement('button');
+    b.className = 'tb' + (tool === t.id ? ' active' : '');
+    b.dataset.tool = t.id;
+    b.innerHTML = '<span class="ic">' + t.ic + '</span><span>' + t.label + '</span>';
+    b.onclick = () => {
+      tool = t.id;
+      if (t.id !== 'build') buildType = null;
+      if (t.id === 'build' && !buildType) buildType = 'wall_wood';
+      buildToolbar();
+      buildBuildbar();
+    };
+    el.toolbar.appendChild(b);
+  }
+}
+
+function buildBuildbar(){
+  el.buildbar.innerHTML = '';
+  if (tool !== 'build'){ el.buildbar.classList.remove('show'); return; }
+  el.buildbar.classList.add('show');
+
+  for (const [id, b] of Object.entries(BUILDINGS)){
+    const btn = document.createElement('button');
+    const affordable = Object.entries(b.cost).every(([r, v]) => res[r] >= v);
+    btn.className = 'bb' + (buildType === id ? ' active' : '') + (affordable ? '' : ' off');
+    const costStr = Object.entries(b.cost).map(([r,v]) => ({
+      wood:'🪵', stone:'🪨', food:'🍖'
+    })[r] + v).join(' ') || 'бесплатно';
+    btn.innerHTML = '<span class="ic">' + b.icon + '</span><span>' + b.name +
+                    '</span><span class="cost">' + costStr + '</span>';
+    btn.onclick = () => {
+      buildType = id;
+      buildBuildbar();
+    };
+    el.buildbar.appendChild(btn);
+  }
+}
+
+let toastTimer = null;
+function toast(msg){
+  el.toast.textContent = msg;
+  el.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.toast.classList.remove('show'), 1800);
+}
+
+function updateUI(){
+  el.wood.textContent  = Math.floor(res.wood);
+  el.stone.textContent = Math.floor(res.stone);
+  el.food.textContent  = Math.floor(res.food);
+  el.pop.textContent   = colonists.filter(c => !c.dead).length + '/' + colonists.length;
+
+  const h = hourOfDay();
+  const hh = String(Math.floor(h)).padStart(2, '0');
+  const mm = String(Math.floor((h % 1) * 60)).padStart(2, '0');
+  el.time.textContent = 'Д' + dayNumber() + ' ' + hh + ':' + mm;
+
+  // инфо-панель
+  if (selected && !selected.dead){
+    const c = selected;
+    const hpCol = c.hp > 60 ? '#4cd964' : c.hp > 30 ? '#ffcc00' : '#ff3b30';
+    const hgCol = c.hunger > 70 ? '#ff3b30' : c.hunger > 40 ? '#ffcc00' : '#4cd964';
+    const enCol = c.energy < 25 ? '#ff3b30' : c.energy < 55 ? '#ffcc00' : '#4cd964';
+    el.info.style.display = 'block';
+    el.info.innerHTML =
+      '<div class="card">' +
+        '<div class="nm">' + c.name + ' — ' + modeName(c.mode) + '</div>' +
+        '<div>❤️ Здоровье: ' + Math.round(c.hp) + '</div>' +
+        '<div class="bar"><i style="width:' + c.hp + '%;background:' + hpCol + '"></i></div>' +
+        '<div style="margin-top:4px">🍖 Голод: ' + Math.round(c.hunger) + '</div>' +
+        '<div class="bar"><i style="width:' + c.hunger + '%;background:' + hgCol + '"></i></div>' +
+        '<div style="margin-top:4px">⚡ Энергия: ' + Math.round(c.energy) + '</div>' +
+        '<div class="bar"><i style="width:' + c.energy + '%;background:' + enCol + '"></i></div>' +
+      '</div>';
+  } else {
+    el.info.style.display = 'none';
+  }
+}
+
+function modeName(m){
+  return ({ idle:'свободен', goto:'идёт', work:'работает',
+            gotosleep:'идёт спать', sleep:'спит', eat:'ест' })[m] || m;
+}
+
+/* ═══════════════════════════════════════════════════════
+   ВВОД
+   ═══════════════════════════════════════════════════════ */
+const ptrs = new Map();
+let dragStart = null, pinchStart = null;
+
+function screenToTile(sx, sy){
+  const wx = (sx - W/2) / cam.zoom + cam.x;
+  const wy = (sy - H/2) / cam.zoom + cam.y;
+  return { x: Math.floor(wx), y: Math.floor(wy) };
+}
+
+function clampCam(){
+  cam.x = clamp(cam.x, 0, MAP_W);
+  cam.y = clamp(cam.y, 0, MAP_H);
+}
+
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  try { canvas.setPointerCapture(e.pointerId); } catch(_){}
+  ptrs.set(e.pointerId, { x:e.clientX, y:e.clientY, t:performance.now(), moved:0 });
+
+  if (ptrs.size === 1){
+    dragStart = { x:e.clientX, y:e.clientY, camx:cam.x, camy:cam.y };
+  } else if (ptrs.size === 2){
+    const a = [...ptrs.values()];
+    pinchStart = {
+      dist: Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y),
+      mx: (a[0].x + a[1].x) / 2,
+      my: (a[0].y + a[1].y) / 2,
+      zoom: cam.zoom,
+      camx: cam.x, camy: cam.y
+    };
+    dragStart = null;
+  }
+}, { passive:false });
+
+canvas.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId);
+  if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y;
+  p.moved += Math.hypot(dx, dy);
+  p.x = e.clientX; p.y = e.clientY;
+
+  if (ptrs.size === 1 && dragStart){
+    cam.x = dragStart.camx - (e.clientX - dragStart.x) / cam.zoom;
+    cam.y = dragStart.camy - (e.clientY - dragStart.y) / cam.zoom;
+    clampCam();
+  } else if (ptrs.size === 2 && pinchStart){
+    const arr = [...ptrs.values()];
+    const dist = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+    const nz = clamp(pinchStart.zoom * (dist / pinchStart.dist), 14, 72);
+    const mx = (arr[0].x + arr[1].x) / 2;
+    const my = (arr[0].y + arr[1].y) / 2;
+
+    const wx = pinchStart.camx + (pinchStart.mx - W/2) / pinchStart.zoom;
+    const wy = pinchStart.camy + (pinchStart.my - H/2) / pinchStart.zoom;
+
+    cam.zoom = nz;
+    cam.x = wx - (mx - W/2) / nz;
+    cam.y = wy - (my - H/2) / nz;
+    clampCam();
+  }
+}, { passive:false });
+
+function endPointer(e){
+  const p = ptrs.get(e.pointerId);
+  if (p && ptrs.size === 1 && p.moved < 12 && performance.now() - p.t < 500){
+    handleTap(e.clientX, e.clientY);
+  }
+  ptrs.delete(e.pointerId);
+  if (ptrs.size < 2) pinchStart = null;
+  if (ptrs.size === 1){
+    const a = [...ptrs.values()][0];
+    dragStart = { x:a.x, y:a.y, camx:cam.x, camy:cam.y };
+  } else if (ptrs.size === 0){
+    dragStart = null;
+  }
+}
+canvas.addEventListener('pointerup', endPointer, { passive:false });
+canvas.addEventListener('pointercancel', endPointer, { passive:false });
+
+function handleTap(sx, sy){
+  if (gameOver) return;
+  const t = screenToTile(sx, sy);
+  if (t.x < 0 || t.y < 0 || t.x >= MAP_W || t.y >= MAP_H) return;
+  const k = key(t.x, t.y);
+
+  if (tool === 'select'){
+    // выбрать колониста
+    let best = null, bd = 0.9;
+    for (const c of colonists){
+      if (c.dead) continue;
+      const d = Math.hypot(c.x - t.x - 0.5, c.y - t.y - 0.5);
+      if (d < bd){ bd = d; best = c; }
+    }
+    selected = best;
+    if (!best) {
+      const s = structs.get(k);
+      if (s) toast((s.built ? '' : 'Чертёж: ') + BUILDINGS[s.type].name);
+      else if (objs[k] === OBJ.TREE) toast('🌳 Дерево');
+      else if (objs[k] === OBJ.ROCK) toast('🪨 Камень');
+      else if (terrain[k] === T.WATER) toast('💧 Вода');
+    }
+    return;
+  }
+
+  if (tool === 'chop'){
+    if (objs[k] === OBJ.TREE && !marks.has(k)){
+      marks.set(k, { type:'chop', claim:null });
+    } else if (objs[k] !== OBJ.TREE){
+      toast('Здесь нет дерева');
+    }
+    return;
+  }
+
+  if (tool === 'mine'){
+    if (objs[k] === OBJ.ROCK && !marks.has(k)){
+      marks.set(k, { type:'mine', claim:null });
+    } else if (objs[k] !== OBJ.ROCK){
+      toast('Здесь нет камня');
+    }
+    return;
+  }
+
+  if (tool === 'build'){
+    if (!buildType) return;
+    tryPlace(buildType, t.x, t.y);
+    return;
+  }
+
+  if (tool === 'cancel'){
+    if (marks.has(k)){
+      marks.delete(k);
+      toast('Отменено');
+    }
+    const s = structs.get(k);
+    if (s && !s.built){
+      const b = BUILDINGS[s.type];
+      for (const r in b.cost) res[r] += b.cost[r];
+      structs.delete(k);
+      toast('Возврат ресурсов');
+    }
+    return;
+  }
+}
+
+function tryPlace(type, tx, ty){
+  const k = key(tx, ty);
+  if (terrain[k] === T.WATER){ toast('Нельзя строить на воде'); return; }
+  if (objs[k] !== OBJ.NONE){ toast('Сначала уберите препятствие'); return; }
+  if (structs.has(k)){ toast('Здесь уже что-то есть'); return; }
+
+  const b = BUILDINGS[type];
+  for (const r in b.cost){
+    if (res[r] < b.cost[r]){ toast('Не хватает ресурсов'); return; }
+  }
+  for (const r in b.cost) res[r] -= b.cost[r];
+
+  structs.set(k, { type, built:false, claim:null, growth:0 });
+  buildBuildbar();
+}
+
+/* ═══════════════════════════════════════════════════════
+   ЦИКЛ ИГРЫ
+   ═══════════════════════════════════════════════════════ */
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width  = Math.floor(W * DPR);
+  canvas.height = Math.floor(H * DPR);
+  canvas.style.width  = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+
+function endGame(){
+  gameOver = true;
+  el.overText.textContent = 'Колония прожила ' + dayNumber() + ' дн.';
+  el.over.classList.add('show');
+}
+
+let lastT = 0;
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt = Math.min((now - lastT) / 1000, 0.1);
+  lastT = now;
+
+  if (!gameOver) updateWorld(dt);
+  render();
+  updateUI();
+}
+
+/* ═══════════════════════════════════════════════════════
+   СТАРТ
+   ═══════════════════════════════════════════════════════ */
+function startGame(){
+  gameOver = false;
+  el.over.classList.remove('show');
+
+  time = DAY_LEN * (8 / 24);   // старт в 08:00
+  res = { wood:80, stone:40, food:50 };
+  colonists = [];
+  raiders = [];
+  selected = null;
+  tool = 'select';
+  buildType = null;
+  raidTimer = rnd(2.5, 3.5) * DAY_LEN;
+
+  const { sx, sy } = genWorld();
+  spawnColonists(sx, sy);
+
+  cam.x = sx + 0.5;
+  cam.y = sy + 0.5;
+  cam.zoom = clamp(Math.min(W, H) / 13, 18, 56);
+
+  buildToolbar();
+  buildBuildbar();
+  toast('Добро пожаловать в колонию!');
+}
+
+el.restart.onclick = () => startGame();
+
+window.addEventListener('resize', () => {
+  resize();
+  cam.zoom = clamp(Math.min(W, H) / 13, 18, 56);
+});
+
+resize();
+startGame();
+requestAnimationFrame(now => { lastT = now; loop(now); });
+
+})();
+</script>
 </body>
 </html>
