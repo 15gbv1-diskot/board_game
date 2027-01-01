@@ -12,12 +12,12 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 // EDIT HERE: position [x,y,z], rotation in degrees, height in scene units.
 // Models are centered horizontally and placed on the floor automatically.
 const heroes=[
- {name:'Дрейф',race:'Дварф',role:'Варвар',file:'dreif.glb',position:[-5,0,0],rotation:0,height:1.55},
- {name:'Эрраш',race:'Полуэльф',role:'Плут',file:'errash.glb',position:[-3,0,0],rotation:0,height:1.95},
- {name:'Солярия',race:'Полуэльф',role:'Друид',file:'solaria.glb',position:[-1,0,0],rotation:0,height:1.9},
+ {name:'Дрейф',race:'Дварф',role:'Варвар',file:'dreif.glb',position:[0.87,0,1],rotation:0,height:1.55},
+ {name:'Эрраш',race:'Полуэльф',role:'Плут',file:'errash.glb',position:[-1.1,0,1.2],rotation:0,height:1.95},
+ {name:'Солярия',race:'Полуэльф',role:'Друид',file:'solaria.glb',position:[-0.1,0,0.6],rotation:25,height:1.9},
  {name:'Рассказчик',race:'—',role:'Гейм-мастер',file:'rasskazchik.glb',position:[1,0,0],rotation:0,height:2},
- {name:'Мяука',race:'Табакси',role:'Бард',file:'myauka.glb',position:[3,0,0],rotation:0,height:1.85},
- {name:'Радагуст',race:'—',role:'Маг-странник',file:'radagust.glb',position:[5,0,0],rotation:0,height:2.05}
+ {name:'Мяука',race:'Табакси',role:'Бард',file:'myauka.glb',position:[2.1,0,0.6],rotation:-33,height:1.85},
+ {name:'Радагуст',race:'—',role:'Маг-странник',file:'radagust.glb',position:[3.1,0,1.2],rotation:0,height:2.05}
 ];
 const $=id=>document.getElementById(id), host=$('viewport');
 const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(38,1,.05,500);
